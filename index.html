@@ -345,9 +345,9 @@
   .week-table tbody td.day-num { width: 28px; }
 
   /* Highlight today's week */
-  .week-table tbody tr.today-row { background: var(--highlight); }
+  .week-table tbody tr.today-row { background: #f0f0f0; }
   .week-table tbody tr.today-row td { font-weight: 600; }
-  .week-table tbody tr.today-row td.yrwk-col { color: var(--accent); }
+  .week-table tbody tr.today-row td.yrwk-col { color: #555; }
 
   /* Highlight go-live week */
   .week-table tbody tr.golive-row { background: var(--accent-bg); }
@@ -357,18 +357,27 @@
   .week-table tbody tr.d48-row { background: var(--warn-bg); }
   .week-table tbody tr.d48-row td.yrwk-col { color: var(--warn); font-weight: 700; }
 
-  /* Today's date cell */
+  /* Today's date cell — grey, distinct from go-live blue */
   .today-dot {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 22px; height: 22px;
-    background: var(--accent);
+    background: #555;
     color: #fff;
     border-radius: 50%;
     font-size: 11px;
     font-weight: 700;
     line-height: 1;
+  }
+
+  /* Small underline dot when today coincides with go-live or d48 */
+  .today-marker {
+    display: block;
+    width: 4px; height: 4px;
+    background: #555;
+    border-radius: 50%;
+    margin: 2px auto 0;
   }
 
   .day-dot {
@@ -413,7 +422,32 @@
 
   .legend-item svg { flex-shrink: 0; display: block; }
 
-  @keyframes fadeUp {
+  /* Combined metric + deadline card */
+  .combined-card {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .combined-col {
+    padding: 24px;
+  }
+
+  .combined-divider {
+    background: var(--border);
+    width: 1px;
+  }
+
+  .deadline-big {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    margin: 6px 0 10px;
+    line-height: 1.1;
+  }
     from { opacity:0; transform:translateY(8px); }
     to   { opacity:1; transform:translateY(0); }
   }
@@ -443,14 +477,18 @@
   <!-- Results -->
   <div id="results">
 
-    <div class="card">
-      <div class="metric-row">
+    <div class="card combined-card">
+      <div class="combined-col left-col">
+        <div class="metric-unit">Days Elapsed</div>
         <div class="big-num" id="bigNum">0</div>
-        <div class="metric-right">
-          <div class="metric-unit">Days elapsed</div>
-          <div class="status-pill" id="statusPill"></div>
-          <div class="metric-sub" id="metricSub"></div>
-        </div>
+        <div class="status-pill" id="statusPill"></div>
+        <div class="metric-sub" id="metricSub"></div>
+      </div>
+      <div class="combined-divider"></div>
+      <div class="combined-col right-col">
+        <div class="metric-unit">Cancel ARR Deadline (Day 48)</div>
+        <div class="deadline-big" id="deadlineDate">—</div>
+        <span class="ds-tag" id="deadlineTag">—</span>
       </div>
     </div>
 
@@ -489,11 +527,11 @@
       Day 48 week
     </div>
     <div class="legend-item">
-      <svg width="18" height="12" viewBox="0 0 18 12"><rect width="18" height="12" rx="2" fill="#fff8e6" stroke="#e0c060" stroke-width="1.5"/></svg>
+      <svg width="18" height="12" viewBox="0 0 18 12"><rect width="18" height="12" rx="2" fill="#f0f0f0" stroke="#999" stroke-width="1.5"/></svg>
       Current week
     </div>
     <div class="legend-item">
-      <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#1473e6"/></svg>
+      <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#555"/></svg>
       Today
     </div>
   </div>
@@ -518,14 +556,6 @@
         <div class="fm-period-small" id="d48Period"></div>
         <div class="fm-month" id="d48Month"></div>
       </div>
-    </div>
-
-    <div class="deadline-strip">
-      <div class="ds-left">
-        <div class="ds-label">Cancel ARR Deadline (Day 48)</div>
-        <div class="ds-date" id="deadlineDate">—</div>
-      </div>
-      <span class="ds-tag" id="deadlineTag">—</span>
     </div>
   </div>
 
@@ -573,7 +603,9 @@ const DAY_LABELS = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
 
 // Get Saturday of a given week (yrWk is 1-based)
 function wkSat(yrWk) {
-  return new Date(WK1_SAT.getTime() + (yrWk - 1) * 7 * 86400000);
+  const d = new Date(WK1_SAT.getTime() + (yrWk - 1) * 7 * 86400000);
+  d.setHours(0,0,0,0);
+  return d;
 }
 
 function getFiscalInfo(date) {
@@ -666,6 +698,7 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
       // Day cells (Sat 0 … Fri 6)
       for (let i = 0; i < 7; i++) {
         const dayDate     = new Date(sat.getTime() + i * 86400000);
+        dayDate.setHours(0,0,0,0);
         const dayTime     = dayDate.getTime();
         const dayNum      = dayDate.getDate();
         const td          = document.createElement('td');
@@ -676,11 +709,12 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
         const isD48Cell    = day48Time  !== null && dayTime === day48Time;
 
         if (isGoLiveCell && isD48Cell) {
-          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 48">${dayNum}</span>`;
+          // Both on same day — split circle
+          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 48">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isGoLiveCell) {
-          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live">${dayNum}</span>`;
+          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isD48Cell) {
-          td.innerHTML = `<span class="day-dot d48-dot" title="Day 48">${dayNum}</span>`;
+          td.innerHTML = `<span class="day-dot d48-dot" title="Day 48">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isTodayCell) {
           td.innerHTML = `<span class="today-dot">${dayNum}</span>`;
         } else {
