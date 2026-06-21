@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cancel ARR — 54 Day Calculator</title>
+<title>Cancel ARR — 48 Day Calculator</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -342,6 +342,10 @@
     white-space: nowrap;
   }
 
+  .wk-yr   { display: block; font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .wk-qtr  { display: block; font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.2; }
+  .wk-marker { font-size: 10px; }
+
   .week-table tbody td.day-num { width: 28px; }
 
   /* Highlight today's week */
@@ -448,6 +452,8 @@
     margin: 6px 0 10px;
     line-height: 1.1;
   }
+
+  @keyframes fadeUp {
     from { opacity:0; transform:translateY(8px); }
     to   { opacity:1; transform:translateY(0); }
   }
@@ -462,7 +468,7 @@
   <!-- Header -->
   <div class="header">
     <div class="eyebrow">FY2026 · Cancel ARR</div>
-    <h1>54-Day <span>Window</span> Calculator</h1>
+    <h1>48-Day <span>Window</span> Calculator</h1>
   </div>
 
   <!-- Picker -->
@@ -486,7 +492,7 @@
       </div>
       <div class="combined-divider"></div>
       <div class="combined-col right-col">
-        <div class="metric-unit">Cancel ARR Deadline (Day 54)</div>
+        <div class="metric-unit">Cancel ARR Deadline (Day 48)</div>
         <div class="deadline-big" id="deadlineDate">—</div>
         <span class="ds-tag" id="deadlineTag">—</span>
       </div>
@@ -494,7 +500,7 @@
 
     <div class="card">
       <div class="progress-header">
-        <span class="progress-label">Progress to 54-day threshold</span>
+        <span class="progress-label">Progress to 48-day threshold</span>
         <span class="progress-pct" id="pctLabel">0%</span>
       </div>
       <div class="track"><div class="fill" id="fillBar" style="width:0%"></div></div>
@@ -516,7 +522,7 @@
     </div>
     <div class="legend-item">
       <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#cb6f10" stroke="#cb6f10" stroke-width="2"/></svg>
-      Day 54 date
+      Day 48 date
     </div>
     <div class="legend-item">
       <svg width="18" height="12" viewBox="0 0 18 12"><rect width="18" height="12" rx="2" fill="#e8f0fd" stroke="#1473e6" stroke-width="1.5"/></svg>
@@ -524,7 +530,7 @@
     </div>
     <div class="legend-item">
       <svg width="18" height="12" viewBox="0 0 18 12"><rect width="18" height="12" rx="2" fill="#fef3e2" stroke="#cb6f10" stroke-width="1.5"/></svg>
-      Day 54 week
+      Day 48 week
     </div>
     <div class="legend-item">
       <svg width="18" height="12" viewBox="0 0 18 12"><rect width="18" height="12" rx="2" fill="#f0f0f0" stroke="#999" stroke-width="1.5"/></svg>
@@ -549,7 +555,7 @@
         <div class="fm-month" id="glMonth"></div>
       </div>
       <div class="fiscal-mini is-d48">
-        <div class="fm-label">Day 54</div>
+        <div class="fm-label">Day 48</div>
         <div class="fm-wk-num" id="d48WkNum">—</div>
         <div class="fm-wk-label">Yr Wk</div>
         <div class="fm-q" id="d48Q"></div>
@@ -568,21 +574,21 @@ const WK1_SAT = new Date(2025, 10, 29); // Nov 29
 
 // Period & quarter per Yr Wk (1–52)
 const WK_META = {};
-const assign = (from, to, period, quarter, qLabel) => {
-  for (let w = from; w <= to; w++) WK_META[w] = { period, quarter, qLabel };
+const assign = (from, to, period, quarter, qLabel, qtrWkStart) => {
+  for (let w = from; w <= to; w++) WK_META[w] = { period, quarter, qLabel, qtrWk: w - qtrWkStart + 1 };
 };
-assign(1,  4,  1,  1, 'Q1'); // P1  Dec 2025
-assign(5,  8,  2,  1, 'Q1'); // P2  Jan 2026
-assign(9,  13, 3,  1, 'Q1'); // P3  Feb 2026
-assign(14, 17, 4,  2, 'Q2'); // P4  Mar 2026
-assign(18, 21, 5,  2, 'Q2'); // P5  Apr 2026
-assign(22, 26, 6,  2, 'Q2'); // P6  May 2026
-assign(27, 30, 7,  3, 'Q3'); // P7  Jun 2026
-assign(31, 34, 8,  3, 'Q3'); // P8  Jul 2026
-assign(35, 39, 9,  3, 'Q3'); // P9  Aug 2026
-assign(40, 43, 10, 4, 'Q4'); // P10 Sep 2026
-assign(44, 47, 11, 4, 'Q4'); // P11 Oct 2026
-assign(48, 52, 12, 4, 'Q4'); // P12 Nov 2026
+assign(1,  4,  1,  1, 'Q1', 1);  // P1  Dec 2025
+assign(5,  8,  2,  1, 'Q1', 1);  // P2  Jan 2026
+assign(9,  13, 3,  1, 'Q1', 1);  // P3  Feb 2026
+assign(14, 17, 4,  2, 'Q2', 14); // P4  Mar 2026
+assign(18, 21, 5,  2, 'Q2', 14); // P5  Apr 2026
+assign(22, 26, 6,  2, 'Q2', 14); // P6  May 2026
+assign(27, 30, 7,  3, 'Q3', 27); // P7  Jun 2026
+assign(31, 34, 8,  3, 'Q3', 27); // P8  Jul 2026
+assign(35, 39, 9,  3, 'Q3', 27); // P9  Aug 2026
+assign(40, 43, 10, 4, 'Q4', 40); // P10 Sep 2026
+assign(44, 47, 11, 4, 'Q4', 40); // P11 Oct 2026
+assign(48, 52, 12, 4, 'Q4', 40); // P12 Nov 2026
 
 const PERIOD_INFO = {
   1:  { month:'December 2025',  short:'Dec 2025' },
@@ -686,11 +692,16 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
       if (yrWk === todayYrWk) cls += ' today-row';
       if (cls) tr.className = cls.trim();
 
-      // Yr Wk cell
-      let yrWkLabel = `Wk ${yrWk}`;
-      if (yrWk === goLiveWk && yrWk === d48Wk) yrWkLabel += ' ★';
-      else if (yrWk === goLiveWk)  yrWkLabel += ' ▶';
-      else if (yrWk === d48Wk)     yrWkLabel += ' ⚑';
+      // Yr Wk cell — show both Yr Wk and Quarter Wk
+      const meta = WK_META[yrWk];
+      const qtrWkNum = meta ? meta.qtrWk : '';
+      const qLabel   = meta ? meta.qLabel : '';
+      let yrWkLabel = `<span class="wk-yr">Wk ${yrWk}</span><span class="wk-qtr">${qLabel} W${qtrWkNum}</span>`;
+      let marker = '';
+      if (yrWk === goLiveWk && yrWk === d48Wk) marker = ' ★';
+      else if (yrWk === goLiveWk)  marker = ' ▶';
+      else if (yrWk === d48Wk)     marker = ' ⚑';
+      if (marker) yrWkLabel += `<span class="wk-marker">${marker}</span>`;
 
       let yrWkTd = `<td class="yrwk-col">${yrWkLabel}</td>`;
       tr.innerHTML = yrWkTd;
@@ -710,11 +721,11 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
 
         if (isGoLiveCell && isD48Cell) {
           // Both on same day — split circle
-          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 54">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
+          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 48">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isGoLiveCell) {
           td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isD48Cell) {
-          td.innerHTML = `<span class="day-dot d48-dot" title="Day 54">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
+          td.innerHTML = `<span class="day-dot d48-dot" title="Day 48">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
         } else if (isTodayCell) {
           td.innerHTML = `<span class="today-dot">${dayNum}</span>`;
         } else {
@@ -751,13 +762,13 @@ function calculate() {
   const [y,m,d] = val.split('-').map(Number);
   const goLive = new Date(y, m-1, d); goLive.setHours(0,0,0,0);
   const today  = new Date();          today.setHours(0,0,0,0);
-  const day48  = new Date(goLive.getTime() + 54 * 86400000);
+  const day48  = new Date(goLive.getTime() + 48 * 86400000);
 
   const elapsed  = Math.floor((today - goLive) / 86400000);
-  const daysLeft = 54 - elapsed;
-  const pct      = Math.min(Math.max(elapsed / 54 * 100, 0), 100);
+  const daysLeft = 48 - elapsed;
+  const pct      = Math.min(Math.max(elapsed / 48 * 100, 0), 100);
 
-  const status = elapsed < 0 ? 'future' : elapsed >= 54 ? 'danger' : elapsed >= 36 ? 'warn' : 'safe';
+  const status = elapsed < 0 ? 'future' : elapsed >= 48 ? 'danger' : elapsed >= 36 ? 'warn' : 'safe';
 
   document.getElementById('results').classList.add('visible');
   document.getElementById('fiscalSummary').style.display = 'block';
