@@ -1,3 +1,6 @@
+Here's the full updated file. In GitHub, open `index.html`, click the pencil icon, select all, delete, paste this, then commit.
+
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -460,6 +463,17 @@
 
   .header        { animation: fadeUp 0.4s ease both; }
   .card          { animation: fadeUp 0.4s ease 0.05s both; }
+
+  /* FY tabs */
+  .fy-tabs { display: flex; gap: 8px; margin: -8px 0 20px; }
+  .fy-tab {
+    font-family: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+    color: var(--muted); background: var(--white);
+    border: 1px solid var(--border); border-radius: 100px;
+    padding: 6px 16px; cursor: pointer; transition: all 0.15s;
+  }
+  .fy-tab:hover { border-color: var(--accent); color: var(--accent); }
+  .fy-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -467,7 +481,7 @@
 
   <!-- Header -->
   <div class="header">
-    <div class="eyebrow">FY2026 · Cancel ARR</div>
+    <div class="eyebrow">FY2026 – FY2027 · Cancel ARR</div>
     <h1>56-Day <span>Window</span> Calculator</h1>
   </div>
 
@@ -510,8 +524,9 @@
 
   <!-- Full Calendar -->
   <hr class="divider">
-  <div class="section-heading">FY2026 Fiscal Calendar</div>
-  <div class="section-sub">Weeks run Saturday – Friday &nbsp;·&nbsp; Yr Wk 1 starts Nov 29, 2025</div>
+  <div class="section-heading" id="calHeading">Fiscal Calendar</div>
+  <div class="section-sub" id="calSub"></div>
+  <div class="fy-tabs" id="fyTabs"></div>
 
   <div id="calendarGrid" class="quarters-grid"></div>
 
@@ -569,108 +584,132 @@
 
 <script>
 // ── Fiscal data ──────────────────────────────────────────────────────────────
-// Yr Wk 1 = SAT Nov 29, 2025.  All weeks run SAT–FRI.
-const WK1_SAT = new Date(2025, 10, 29); // Nov 29
-
-// Period & quarter per Yr Wk (1–52)
-const WK_META = {};
-const assign = (from, to, period, quarter, qLabel, qtrWkStart) => {
-  for (let w = from; w <= to; w++) WK_META[w] = { period, quarter, qLabel, qtrWk: w - qtrWkStart + 1 };
+// All weeks run SAT–FRI. Each FY is 52 or 53 weeks.
+// Source: Finance "Calendars and Rates" (FY2026 / FY2027).
+//   FY2026: Yr Wk 1 = SAT Nov 29, 2025 (52 wks, ends Fri Nov 27, 2026)
+//   FY2027: Yr Wk 1 = SAT Nov 28, 2026 (53 wks, ends Fri Dec 3, 2027)
+const FISCAL_YEARS = {
+  2026: { wk1: new Date(2025, 10, 29), weeks: 52 },
+  2027: { wk1: new Date(2026, 10, 28), weeks: 53 },
 };
-assign(1,  4,  1,  1, 'Q1', 1);  // P1  Dec 2025
-assign(5,  8,  2,  1, 'Q1', 1);  // P2  Jan 2026
-assign(9,  13, 3,  1, 'Q1', 1);  // P3  Feb 2026
-assign(14, 17, 4,  2, 'Q2', 14); // P4  Mar 2026
-assign(18, 21, 5,  2, 'Q2', 14); // P5  Apr 2026
-assign(22, 26, 6,  2, 'Q2', 14); // P6  May 2026
-assign(27, 30, 7,  3, 'Q3', 27); // P7  Jun 2026
-assign(31, 34, 8,  3, 'Q3', 27); // P8  Jul 2026
-assign(35, 39, 9,  3, 'Q3', 27); // P9  Aug 2026
-assign(40, 43, 10, 4, 'Q4', 40); // P10 Sep 2026
-assign(44, 47, 11, 4, 'Q4', 40); // P11 Oct 2026
-assign(48, 52, 12, 4, 'Q4', 40); // P12 Nov 2026
+const FY_LIST = Object.keys(FISCAL_YEARS).map(Number).sort();
 
-const PERIOD_INFO = {
-  1:  { month:'December 2025',  short:'Dec 2025' },
-  2:  { month:'January 2026',   short:'Jan 2026' },
-  3:  { month:'February 2026',  short:'Feb 2026' },
-  4:  { month:'March 2026',     short:'Mar 2026' },
-  5:  { month:'April 2026',     short:'Apr 2026' },
-  6:  { month:'May 2026',       short:'May 2026' },
-  7:  { month:'June 2026',      short:'Jun 2026' },
-  8:  { month:'July 2026',      short:'Jul 2026' },
-  9:  { month:'August 2026',    short:'Aug 2026' },
-  10: { month:'September 2026', short:'Sep 2026' },
-  11: { month:'October 2026',   short:'Oct 2026' },
-  12: { month:'November 2026',  short:'Nov 2026' },
-};
+// Period layout is 4-4-5 per quarter. In a 53-week year the extra week falls in P12.
+const PERIOD_LEN = [4,4,5, 4,4,5, 4,4,5, 4,4,5];
+const MONTHS = ['Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'];
+const MONTHS_LONG = ['December','January','February','March','April','May','June','July','August','September','October','November'];
+
+// Build per-week metadata for each FY
+FY_LIST.forEach(fy => {
+  const cfg = FISCAL_YEARS[fy];
+  const lens = PERIOD_LEN.slice();
+  lens[11] += cfg.weeks - 52;               // extra week (if any) goes in P12
+  cfg.meta = {};                            // yrWk -> {period, quarter, qLabel, qtrWk}
+  cfg.periodInfo = {};                      // period -> {month, short}
+  cfg.periodWeeks = {};                     // period -> [yrWk...]
+  let w = 1;
+  const qStart = {};
+  for (let p = 1; p <= 12; p++) {
+    const q = Math.ceil(p / 3);
+    if (!(q in qStart)) qStart[q] = w;
+    const mYear = p === 1 ? fy - 1 : fy;
+    cfg.periodInfo[p] = { month: `${MONTHS_LONG[p-1]} ${mYear}`, short: `${MONTHS[p-1]} ${mYear}` };
+    cfg.periodWeeks[p] = [];
+    for (let i = 0; i < lens[p-1]; i++, w++) {
+      cfg.meta[w] = { period: p, quarter: q, qLabel: 'Q' + q, qtrWk: w - qStart[q] + 1 };
+      cfg.periodWeeks[p].push(w);
+    }
+  }
+});
 
 const DAY_LABELS = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
 
-// Get Saturday of a given week (yrWk is 1-based)
-function wkSat(yrWk) {
-  const d = new Date(WK1_SAT.getTime() + (yrWk - 1) * 7 * 86400000);
-  d.setHours(0,0,0,0);
-  return d;
-}
+// ── Date helpers (DST-safe: never add raw milliseconds) ──────────────────────
+function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function dayDiff(a, b) { return Math.round((startOfDay(a) - startOfDay(b)) / 86400000); }
+
+function wkSat(fy, yrWk) { return addDays(FISCAL_YEARS[fy].wk1, (yrWk - 1) * 7); }
 
 function getFiscalInfo(date) {
-  const d = new Date(date); d.setHours(0,0,0,0);
-  const diff = Math.floor((d - WK1_SAT) / 86400000);
-  if (diff < 0 || diff >= 52 * 7) return null;
-  const yrWk = Math.floor(diff / 7) + 1;
-  const meta = WK_META[yrWk];
-  if (!meta) return null;
-  return { yrWk, ...meta, month: PERIOD_INFO[meta.period].short };
+  const d = startOfDay(date);
+  for (const fy of FY_LIST) {
+    const cfg = FISCAL_YEARS[fy];
+    const diff = dayDiff(d, cfg.wk1);
+    if (diff >= 0 && diff < cfg.weeks * 7) {
+      const yrWk = Math.floor(diff / 7) + 1;
+      const meta = cfg.meta[yrWk];
+      return { fy, yrWk, ...meta, month: cfg.periodInfo[meta.period].short };
+    }
+  }
+  return null;
 }
 
 function fmt(date) {
   return date.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
 }
 
+// ── Calendar view state ──────────────────────────────────────────────────────
+let viewFY = null;
+let hl = { gl: null, d48: null, glDate: null, d48Date: null };
+
+function defaultViewFY() {
+  const t = getFiscalInfo(new Date());
+  return t ? t.fy : FY_LIST[FY_LIST.length - 1];
+}
+
+function renderTabs() {
+  const box = document.getElementById('fyTabs');
+  box.innerHTML = '';
+  FY_LIST.forEach(fy => {
+    const b = document.createElement('button');
+    b.className = 'fy-tab' + (fy === viewFY ? ' active' : '');
+    b.textContent = 'FY' + fy;
+    b.onclick = () => { viewFY = fy; redraw(); };
+    box.appendChild(b);
+  });
+}
+
+function redraw() {
+  renderTabs();
+  buildCalendar(viewFY, hl.gl, hl.d48, hl.glDate, hl.d48Date);
+}
+
 // ── Build Calendar ───────────────────────────────────────────────────────────
-function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
-  const today = new Date(); today.setHours(0,0,0,0);
-  const todayWk = getFiscalInfo(today);
-  const todayYrWk = todayWk ? todayWk.yrWk : -1;
+function buildCalendar(fy, glInfo, d48Info, goLiveDate, day48Date) {
+  const cfg = FISCAL_YEARS[fy];
+  const today = startOfDay(new Date());
+  const todayInfo = getFiscalInfo(today);
 
-  const goLiveTime = goLiveDate ? new Date(goLiveDate).setHours(0,0,0,0) : null;
-  const day48Time  = day48Date  ? new Date(day48Date).setHours(0,0,0,0)  : null;
+  // Row highlights only apply when the week belongs to the FY being viewed
+  const glWk    = glInfo  && glInfo.fy  === fy ? glInfo.yrWk  : -1;
+  const d48Wk   = d48Info && d48Info.fy === fy ? d48Info.yrWk : -1;
+  const todayWk = todayInfo && todayInfo.fy === fy ? todayInfo.yrWk : -1;
 
-  // Today's day-of-week index (0=SAT…6=FRI)
-  const todaySat   = new Date(today.getTime() - (((today.getDay() + 1) % 7)) * 86400000);
-  todaySat.setHours(0,0,0,0);
+  const goLiveTime = goLiveDate ? startOfDay(goLiveDate).getTime() : null;
+  const day48Time  = day48Date  ? startOfDay(day48Date).getTime()  : null;
+
+  const last = addDays(cfg.wk1, cfg.weeks * 7 - 1);
+  document.getElementById('calHeading').textContent = `FY${fy} Fiscal Calendar`;
+  document.getElementById('calSub').innerHTML =
+    `Weeks run Saturday – Friday &nbsp;·&nbsp; Yr Wk 1 starts ${fmt(cfg.wk1)} &nbsp;·&nbsp; ${cfg.weeks} weeks, ends ${fmt(last)}`;
 
   const grid = document.getElementById('calendarGrid');
   grid.innerHTML = '';
 
-  // Group weeks by period
-  const periods = {};
-  for (let w = 1; w <= 52; w++) {
-    const m = WK_META[w];
-    if (!m) continue;
-    if (!periods[m.period]) periods[m.period] = [];
-    periods[m.period].push(w);
-  }
-
-  // Build each period block
   for (let p = 1; p <= 12; p++) {
-    const weeks = periods[p];
-    if (!weeks) continue;
-    const meta = WK_META[weeks[0]];
-    const info = PERIOD_INFO[p];
+    const weeks = cfg.periodWeeks[p];
+    const meta = cfg.meta[weeks[0]];
+    const info = cfg.periodInfo[p];
 
     const block = document.createElement('div');
     block.className = 'period-block';
-
-    // Header
     block.innerHTML = `
       <div class="period-header">
         <span class="period-name">P${p} &nbsp;<span style="font-weight:400;color:var(--muted)">${info.short}</span></span>
         <span class="period-qtr">${meta.qLabel}</span>
       </div>`;
 
-    // Table
     const table = document.createElement('table');
     table.className = 'week-table';
     table.innerHTML = `<thead><tr>
@@ -681,51 +720,42 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
     const tbody = document.createElement('tbody');
 
     weeks.forEach(yrWk => {
-      const sat = wkSat(yrWk); // Saturday of this week
-
+      const sat = wkSat(fy, yrWk);
       const tr = document.createElement('tr');
 
-      // Row highlight classes
       let cls = '';
-      if (yrWk === goLiveWk)  cls = 'golive-row';
-      if (yrWk === d48Wk)     cls += ' d48-row';
-      if (yrWk === todayYrWk) cls += ' today-row';
+      if (yrWk === glWk)    cls = 'golive-row';
+      if (yrWk === d48Wk)   cls += ' d48-row';
+      if (yrWk === todayWk) cls += ' today-row';
       if (cls) tr.className = cls.trim();
 
-      // Yr Wk cell — show both Yr Wk and Quarter Wk
-      const meta = WK_META[yrWk];
-      const qtrWkNum = meta ? meta.qtrWk : '';
-      const qLabel   = meta ? meta.qLabel : '';
-      let yrWkLabel = `<span class="wk-yr">Wk ${yrWk}</span><span class="wk-qtr">${qLabel} W${qtrWkNum}</span>`;
+      const m = cfg.meta[yrWk];
+      let yrWkLabel = `<span class="wk-yr">Wk ${yrWk}</span><span class="wk-qtr">${m.qLabel} W${m.qtrWk}</span>`;
       let marker = '';
-      if (yrWk === goLiveWk && yrWk === d48Wk) marker = ' ★';
-      else if (yrWk === goLiveWk)  marker = ' ▶';
-      else if (yrWk === d48Wk)     marker = ' ⚑';
+      if (yrWk === glWk && yrWk === d48Wk) marker = ' ★';
+      else if (yrWk === glWk)  marker = ' ▶';
+      else if (yrWk === d48Wk) marker = ' ⚑';
       if (marker) yrWkLabel += `<span class="wk-marker">${marker}</span>`;
+      tr.innerHTML = `<td class="yrwk-col">${yrWkLabel}</td>`;
 
-      let yrWkTd = `<td class="yrwk-col">${yrWkLabel}</td>`;
-      tr.innerHTML = yrWkTd;
-
-      // Day cells (Sat 0 … Fri 6)
       for (let i = 0; i < 7; i++) {
-        const dayDate     = new Date(sat.getTime() + i * 86400000);
-        dayDate.setHours(0,0,0,0);
-        const dayTime     = dayDate.getTime();
-        const dayNum      = dayDate.getDate();
-        const td          = document.createElement('td');
-        td.className      = 'day-num';
+        const dayDate = addDays(sat, i);
+        const dayTime = dayDate.getTime();
+        const dayNum  = dayDate.getDate();
+        const td      = document.createElement('td');
+        td.className  = 'day-num';
 
         const isTodayCell  = dayTime === today.getTime();
         const isGoLiveCell = goLiveTime !== null && dayTime === goLiveTime;
         const isD48Cell    = day48Time  !== null && dayTime === day48Time;
+        const mk = isTodayCell ? '<span class="today-marker"></span>' : '';
 
         if (isGoLiveCell && isD48Cell) {
-          // Both on same day — split circle
-          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 56">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
+          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live &amp; Day 56">${dayNum}</span>${mk}`;
         } else if (isGoLiveCell) {
-          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
+          td.innerHTML = `<span class="day-dot golive-dot" title="Go-Live">${dayNum}</span>${mk}`;
         } else if (isD48Cell) {
-          td.innerHTML = `<span class="day-dot d48-dot" title="Day 56">${dayNum}</span>${isTodayCell ? '<span class="today-marker"></span>' : ''}`;
+          td.innerHTML = `<span class="day-dot d48-dot" title="Day 56">${dayNum}</span>${mk}`;
         } else if (isTodayCell) {
           td.innerHTML = `<span class="today-dot">${dayNum}</span>`;
         } else {
@@ -733,7 +763,6 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
         }
         tr.appendChild(td);
       }
-
       tbody.appendChild(tr);
     });
 
@@ -744,9 +773,6 @@ function buildCalendar(goLiveWk, d48Wk, goLiveDate, day48Date) {
 }
 
 // ── Calculator ───────────────────────────────────────────────────────────────
-let currentGoLiveWk = null;
-let currentD48Wk    = null;
-
 function setToday() {
   const t = new Date();
   document.getElementById('goLiveDate').value =
@@ -756,15 +782,30 @@ function setToday() {
 
 document.getElementById('goLiveDate').addEventListener('change', calculate);
 
+function fillFiscalCard(prefix, info) {
+  const $ = id => document.getElementById(prefix + id);
+  if (info) {
+    $('WkNum').textContent  = info.yrWk;
+    $('Q').textContent      = info.qLabel;
+    $('Period').textContent = `FY${info.fy} · P${info.period}`;
+    $('Month').textContent  = info.month;
+  } else {
+    $('WkNum').textContent  = '—';
+    $('Q').textContent      = '';
+    $('Period').textContent = '';
+    $('Month').textContent  = `Outside FY${FY_LIST[0]}–FY${FY_LIST[FY_LIST.length-1]}`;
+  }
+}
+
 function calculate() {
   const val = document.getElementById('goLiveDate').value;
   if (!val) return;
   const [y,m,d] = val.split('-').map(Number);
-  const goLive = new Date(y, m-1, d); goLive.setHours(0,0,0,0);
-  const today  = new Date();          today.setHours(0,0,0,0);
-  const day48  = new Date(goLive.getTime() + 56 * 86400000);
+  const goLive = new Date(y, m-1, d);
+  const today  = startOfDay(new Date());
+  const day48  = addDays(goLive, 56);
 
-  const elapsed  = Math.floor((today - goLive) / 86400000);
+  const elapsed  = dayDiff(today, goLive);
   const daysLeft = 56 - elapsed;
   const pct      = Math.min(Math.max(elapsed / 56 * 100, 0), 100);
 
@@ -773,18 +814,15 @@ function calculate() {
   document.getElementById('results').classList.add('visible');
   document.getElementById('fiscalSummary').style.display = 'block';
 
-  // Big number
   const bn = document.getElementById('bigNum');
   bn.textContent = elapsed < 0 ? 0 : elapsed;
   bn.className = `big-num ${status}`;
 
-  // Pill
   const pill = document.getElementById('statusPill');
   const labels = { future:'Not Started', safe:'On Track', warn:'Approaching', danger:'Threshold Passed' };
   pill.className = `status-pill ${status}`;
   pill.textContent = labels[status];
 
-  // Sub
   const sub = document.getElementById('metricSub');
   if (elapsed < 0)
     sub.innerHTML = `Go-live in <strong>${Math.abs(elapsed)} days</strong>`;
@@ -793,41 +831,16 @@ function calculate() {
   else
     sub.innerHTML = `Threshold passed <strong>${Math.abs(daysLeft)} days ago</strong>`;
 
-  // Progress
   document.getElementById('pctLabel').textContent = Math.round(pct) + '%';
   const fill = document.getElementById('fillBar');
   fill.style.width = pct + '%';
   fill.className = `fill ${status === 'future' ? 'safe' : status}`;
 
-  // Fiscal mini cards
   const glInfo  = getFiscalInfo(goLive);
   const d48Info = getFiscalInfo(day48);
+  fillFiscalCard('gl',  glInfo);
+  fillFiscalCard('d48', d48Info);
 
-  if (glInfo) {
-    document.getElementById('glWkNum').textContent  = glInfo.yrWk;
-    document.getElementById('glQ').textContent      = glInfo.qLabel;
-    document.getElementById('glPeriod').textContent = `P${glInfo.period}`;
-    document.getElementById('glMonth').textContent  = glInfo.month;
-  } else {
-    document.getElementById('glWkNum').textContent  = '—';
-    document.getElementById('glQ').textContent      = '';
-    document.getElementById('glPeriod').textContent = '';
-    document.getElementById('glMonth').textContent  = 'Outside FY2026';
-  }
-
-  if (d48Info) {
-    document.getElementById('d48WkNum').textContent  = d48Info.yrWk;
-    document.getElementById('d48Q').textContent      = d48Info.qLabel;
-    document.getElementById('d48Period').textContent = `P${d48Info.period}`;
-    document.getElementById('d48Month').textContent  = d48Info.month;
-  } else {
-    document.getElementById('d48WkNum').textContent  = '—';
-    document.getElementById('d48Q').textContent      = '';
-    document.getElementById('d48Period').textContent = '';
-    document.getElementById('d48Month').textContent  = 'Outside FY2026';
-  }
-
-  // Deadline strip
   document.getElementById('deadlineDate').textContent = fmt(day48);
   const tag = document.getElementById('deadlineTag');
   if (elapsed < 0) {
@@ -840,14 +853,16 @@ function calculate() {
     tag.className = 'ds-tag passed'; tag.textContent = `${Math.abs(daysLeft)}d overdue`;
   }
 
-  // Rebuild calendar with highlights
-  currentGoLiveWk = glInfo  ? glInfo.yrWk  : null;
-  currentD48Wk    = d48Info ? d48Info.yrWk : null;
-  buildCalendar(currentGoLiveWk, currentD48Wk, goLive, day48);
+  hl = { gl: glInfo, d48: d48Info, glDate: goLive, d48Date: day48 };
+  // Jump the calendar to the go-live's fiscal year (or Day 56's if go-live is outside the data)
+  if (glInfo) viewFY = glInfo.fy; else if (d48Info) viewFY = d48Info.fy;
+  redraw();
 }
 
-// Initial calendar (no highlights)
-buildCalendar(null, null, null, null);
+// Initial calendar (no highlights), starting on the current fiscal year
+viewFY = defaultViewFY();
+redraw();
 </script>
 </body>
 </html>
+```
